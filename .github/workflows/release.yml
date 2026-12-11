@@ -1,0 +1,115 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to create the release for (e.g. v1.1.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build macOS universal app
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          swift --version
+          xcodebuild -version
+          uname -m
+
+      - name: Build universal binary
+        run: |
+          chmod +x build-universal.sh
+          ./build-universal.sh
+
+      - name: Verify bundle
+        run: |
+          set -euo pipefail
+          test -d MiTempMonitor.app
+          codesign --verify --deep --strict MiTempMonitor.app && echo "signature OK"
+          lipo -info MiTempMonitor.app/Contents/MacOS/MiTempMonitor
+          file MiTempMonitor.app/Contents/MacOS/MiTempMonitor
+
+      - name: Package app bundle
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          # ditto 是 Apple 官方打包 .app 的方式，能正确保留符号链接与扩展属性
+          ditto -c -k --sequesterRsrc --keepParent \
+            MiTempMonitor.app "dist/MiTempMonitor-macos-universal.zip"
+          ls -lh dist/
+          unzip -l dist/MiTempMonitor-macos-universal.zip | head -20
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiTempMonitor-macos-universal
+          path: dist/MiTempMonitor-macos-universal.zip
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MiTempMonitor-macos-universal
+          path: dist
+
+      - name: Determine tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          NOTES="release-notes/${TAG}.md"
+          if [ -f "$NOTES" ]; then
+            echo "Using notes: $NOTES"
+            gh release create "$TAG" \
+              dist/MiTempMonitor-macos-universal.zip \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "$TAG" \
+              --notes-file "$NOTES"
+          else
+            echo "No notes file for $TAG, falling back to generated notes"
+            gh release create "$TAG" \
+              dist/MiTempMonitor-macos-universal.zip \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "$TAG" \
+              --generate-notes
+          fi
+
+      - name: Verify release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          gh release view "$TAG" --repo "${GITHUB_REPOSITORY}"
+          mkdir -p /tmp/verify
+          gh release download "$TAG" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --pattern "*.zip" --dir /tmp/verify --clobber
+          ls -lh /tmp/verify/
+          cd /tmp/verify && unzip -q -o *.zip
+          test -d MiTempMonitor.app && echo "app bundle present"
+          unzip -l MiTempMonitor-macos-universal.zip | grep -E "MacOS/MiTempMonitor|Info.plist"
