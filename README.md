@@ -1,7 +1,7 @@
 # MiTempMonitor — 米家蓝牙温湿度计 2 · macOS 桌面小工具
 
 <p align="center">
-  <img src="Resources/AppIcon.icns" width="96" alt="App Icon" />
+  <img src="docs/icon-256.png" width="96" alt="App Icon" />
 </p>
 
 [![Release](https://img.shields.io/github/v/release/php737/MiTempMonitor?label=Release)](https://github.com/php737/MiTempMonitor/releases/latest)
@@ -61,6 +61,10 @@
 ## 演示图
 
 <p align="center">
+  <img src="docs/icon-256.png" width="128" alt="App 图标" />
+</p>
+
+<p align="center">
   <img src="docs/screenshot.png" width="420" alt="MiTempMonitor 完整面板" />
 </p>
 
@@ -93,6 +97,8 @@
 | > 27°C（偏热） | 橙 → 红 |
 
 ---
+
+> ⚠️ 文档里的图标统一用 **PNG**（`docs/icon.png` / `docs/icon-256.png`）。`.icns` 是 macOS 专有的图标容器格式，GitHub README 和浏览器都不认，会显示成破图。改完 `Resources/generate_icon.swift` 后跑一次 `python tools/icns-to-png.py` 重新导出即可。
 
 ## 下载
 
@@ -285,6 +291,8 @@ MiTempMonitor/
 ├── build.sh                   # 一键编译 + 打包脚本（当前架构）
 ├── build-universal.sh         # 一键编译 Universal 版本（arm64 + x86_64）
 ├── docs/
+│   ├── icon.png               # 应用图标 512px (PNG, 网页可用)
+│   ├── icon-256.png           # 应用图标 256px (PNG, 网页可用)
 │   └── screenshot.png         # 界面演示图
 ├── release-notes/             # 各版本 Release 说明
 │   ├── v1.1.0.md
@@ -293,6 +301,8 @@ MiTempMonitor/
 │   ├── AppIcon.icns           # 应用图标（build.sh 会重新生成）
 │   ├── Info.plist             # App 元信息（名称、图标、蓝牙用途说明、最低系统版本）
 │   └── generate_icon.swift    # 运行时绘制并导出 AppIcon.icns
+├── tools/
+│   └── icns-to-png.py         # 把 Resources/AppIcon.icns 转成 docs/*.png
 └── Sources/
     ├── main.swift             # AppKit 入口：窗口、毛玻璃容器、菜单栏、置顶、迷你模式
     ├── ContentView.swift      # SwiftUI 界面（光晕 + 完整/迷你两套布局）
