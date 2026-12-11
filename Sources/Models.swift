@@ -8,6 +8,58 @@ struct TempReading: Equatable {
     let batteryPercent: Int
     let timestamp: Date
     let rssi: Int?
+
+    static func ambientColors(for temperatureC: Double?) -> [Color] {
+        guard let temp = temperatureC else {
+            return [
+                Color(red: 0.45, green: 0.56, blue: 0.74),
+                Color(red: 0.34, green: 0.44, blue: 0.62)
+            ]
+        }
+        if temp < 19.0 {
+            return [
+                Color(red: 0.22, green: 0.68, blue: 0.98),
+                Color(red: 0.32, green: 0.48, blue: 0.95)
+            ]
+        } else if temp <= 27.0 {
+            return [
+                Color(red: 0.16, green: 0.78, blue: 0.64),
+                Color(red: 0.20, green: 0.66, blue: 0.88)
+            ]
+        } else {
+            return [
+                Color(red: 0.98, green: 0.55, blue: 0.22),
+                Color(red: 0.94, green: 0.36, blue: 0.34)
+            ]
+        }
+    }
+}
+
+struct RefreshConfig: Equatable {
+    enum Mode: String {
+        case auto
+        case manual
+    }
+
+    static let presets: [Int] = [1, 3, 5, 10, 30]
+    static let minMinutes = 1
+    static let maxMinutes = 720
+
+    var mode: Mode
+    var intervalMinutes: Int
+
+    init(mode: Mode = .auto, intervalMinutes: Int = 5) {
+        self.mode = mode
+        self.intervalMinutes = min(Self.maxMinutes, max(Self.minMinutes, intervalMinutes))
+    }
+
+    var intervalSeconds: TimeInterval {
+        TimeInterval(intervalMinutes) * 60.0
+    }
+
+    var shortLabel: String {
+        mode == .manual ? "仅手动刷新" : "每 \(intervalMinutes) 分钟"
+    }
 }
 
 enum ComfortTone {

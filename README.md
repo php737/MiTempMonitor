@@ -6,15 +6,17 @@
 
 一个**纯 Swift 原生 macOS 桌面小窗口应用**，无需安装米家 App，直接通过低功耗蓝牙（BLE GATT）直连**米家蓝牙温湿度计 2（型号 `LYWSD03MMC`）**，实时显示温度、湿度、舒适度提示和电池电量。
 
-- 窗口常驻桌面右上角，**可一键置顶**（悬浮在其他窗口之上）
-- **省电轮询**：每 5 分钟自动连接读取一次，读完立即断开，避免持续占用 BLE 连接
-- **多设备支持**：可扫描周围多台 `LYWSD03MMC`，按 MAC / UUID 区分，并记住上次选中的设备
-- **舒适度判定**：仿米家 App 屏幕逻辑，给出「舒适 / 偏冷 / 偏热 / 偏干 / 偏湿」状态与配色
+- **毛玻璃天气小组件风**：基于 macOS 原生 `NSVisualEffectView` 毛玻璃背景，叠加随温度冷暖柔和变化的环境光晕，深浅色模式自适应
+- **自定义刷新间隔**：`1 / 3 / 5 / 10 / 30 分钟`、`仅手动`、任意 `1–720 分钟`，读完立即断开蓝牙省纽扣电池
+- **紧凑迷你模式 + 窗口置顶**：一键在迷你悬浮条和完整面板之间切换，适合放在屏幕角落随时瞄一眼
+- **多设备扫描切换**：支持扫描并切换周围多台 `LYWSD03MMC`（按 MAC / UUID 区分），并记住上次选择的设备
+- **舒适度与直观指标**：仿米家温湿度计屏幕逻辑，给出「舒适 / 偏冷 / 偏热 / 偏干 / 偏湿」状态、湿度舒适区间条与电池电量条
 
 ---
 
 ## 目录
 
+- [快捷键](#快捷键)
 - [效果预览](#效果预览)
 - [系统要求](#系统要求)
 - [快速开始](#快速开始)
@@ -34,25 +36,50 @@
 
 ---
 
+## 快捷键
+
+| 快捷键 | 功能 |
+| --- | --- |
+| `⌘R` | 立即刷新读数 |
+| `⇧⌘S` | 扫描附近设备 |
+| `⌘,` | 打开「刷新与显示设置」 |
+| `⇧⌘M` | 切换紧凑迷你模式 |
+| `⇧⌘P` | 切换窗口置顶 |
+| `⌘W` | 关闭窗口（退出应用） |
+| `⌘Q` | 退出 |
+
+---
+
 ## 效果预览
 
-主界面固定为 340 × 355 pt 的小窗口，包含：
+### 完整面板（320 × 372）
 
 | 区域 | 内容 |
 | --- | --- |
-| 顶部栏 | 设备下拉菜单（含 RSSI）、扫描按钮、窗口置顶按钮 |
-| 主卡片 | 大字号温度（保留两位小数）、湿度百分比、舒适度图标与文案 |
-| 次级卡片 | 电池电量（百分比 + 电压 mV）、信号强度（dBm）、最近更新时间 |
-| 底部栏 | 当前状态（扫描中 / 连接中 / 读取中 / 错误提示）、下次自动刷新时间、**刷新** 按钮 |
+| 标题栏 | 扫描 / 迷你模式 / 置顶 / 设置 四个玻璃圆形图标按钮（右侧对齐，左侧留白给标题） |
+| 设备选择 | 胶囊形下拉菜单，显示当前设备名 + RSSI；菜单内可切换设备、重新扫描 |
+| 主视觉 | 54pt 超大温度（保留两位小数）、舒适度胶囊标签（图标 + 状态 + 说明，带同色描边） |
+| 指标卡片 | 左「相对湿度」+ 湿度舒适区间条（40%–70% 为绿色舒适区，蓝色圆点指示当前位置）；右「电池电量」+ 电量条 + 电压 mV |
+| 底部状态 | 状态点（灰/绿/橙）+ 当前状态文案 + 下次刷新倒计时 + 刷新按钮 |
 
-颜色规则：舒适=绿色、偏冷=青色、偏热=橙色、偏干=黄色、偏湿=蓝色；电池 ≥ 40% 绿色、≥ 20% 橙色、其余红色。
+### 紧凑迷你模式（276 × 96）
+
+一条细长的悬浮条：左侧大号温度 + 舒适度图标，右侧湿度与电池百分比，顶部一行小图标（刷新 / 置顶 / 展开）。
+
+**背景与光晕**：整体使用 `NSVisualEffectView`（`.hudWindow` 材质）毛玻璃；背后叠一层随温度变化的双 `RadialGradient` 环境光晕 ——
+
+| 温度区间 | 光晕配色 |
+| --- | --- |
+| < 19°C（偏冷） | 冷蓝 → 靛蓝 |
+| 19 – 27°C（舒适） | 青绿 → 天蓝 |
+| > 27°C（偏热） | 橙 → 红 |
 
 ---
 
 ## 系统要求
 
 - **macOS 13.0 Ventura 或更高**（`Info.plist` 中 `LSMinimumSystemVersion = 13.0`）
-- 支持低功耗蓝牙的 Mac（Apple Silicon 与 Intel 均可，源码用 `swiftc` 直接编译，无第三方依赖）
+- 支持低功耗蓝牙的 Mac（Apple Silicon 与 Intel 均可，源码用 `swiftc` 直接编译，**零第三方依赖**）
 - 硬件：米家蓝牙温湿度计 2（`LYWSD03MMC`）或兼容的 MiBeacon 广播设备
 
 > 本项目不使用 Xcode 工程文件，直接用 `swiftc` 命令行编译打包，便于在任意一台 Mac 上快速重现。预编译的 `MiTempMonitor.app` 为 **arm64** 架构（Apple Silicon 原生）。
@@ -97,7 +124,7 @@ cd MiTempMonitor
 3. 拷贝 `Resources/Info.plist` 到 App Bundle
 4. 使用 `codesign --force --deep --sign -` 做 **ad-hoc 签名**，确保在本地可正常启动
 
-编译产物：`MiTempMonitor.app`（位于仓库根目录）。
+编译产物：`MiTempMonitor.app`（位于仓库根目录）。脚本结束时通过 `trap` 自动清理临时 Swift module 缓存。
 
 手动编译等价命令：
 
@@ -129,25 +156,33 @@ swiftc -swift-version 5 -O \
 | 操作 | 效果 |
 | --- | --- |
 | 打开应用 | 自动连接已选设备并读取一次数据 |
-| 顶部下拉菜单 | 在扫描到的多台 `LYWSD03MMC` 之间切换（切换后立即重新读取） |
-| 天线图标按钮 / `⌘S` | 重新扫描附近设备 |
-| 图钉按钮 | 切换窗口置顶（悬浮层）状态，状态会被记住 |
-| 底部「刷新」按钮 / `⌘R` | 立即重新连接读取一次 |
+| 设备胶囊 | 在扫描到的多台 `LYWSD03MMC` 之间切换（切换后立即重新读取） |
+| 天线图标 / `⇧⌘S` | 重新扫描附近设备 |
+| 压缩图标 / `⇧⌘M` | 切换紧凑迷你模式（再点一次展开） |
+| 图钉图标 / `⇧⌘P` | 切换窗口置顶（悬浮层），状态会被记住 |
+| 齿轮图标 / `⌘,` | 打开「刷新与显示设置」浮层 |
+| 刷新按钮 / `⌘R` | 立即重新连接读取一次 |
 | 关闭窗口 | 退出应用（会主动断开 BLE 连接、停止全部定时器） |
 
-### 菜单栏快捷键
+### 「刷新与显示设置」浮层
 
-- `⌘R` — 立即刷新
-- `⌘S` — 扫描附近设备
-- `⌘W` — 关闭窗口
-- `⌘Q` — 退出
+点齿轮图标（或 `⌘,`）弹出，包含三块：
+
+1. **自动刷新间隔** —— 预设 `1 / 3 / 5 / 10 / 30 分钟` 六宫格 + `仅手动`；也可在「自定义」输入框填 `1–720` 的任意分钟数后回车或点「应用」。
+   - 间隔 **小于 3 分钟**时下方会提示「会略微增加温湿度计纽扣电池耗电」
+   - 填了非整数或超出范围会给出红色错误提示
+2. **窗口外观** —— 「窗口置顶」「紧凑迷你模式」两个开关
+3. **当前设备** —— 显示设备名、MAC、信号强度，并提供「扫描附近设备」按钮
+
+> 在迷你模式下点齿轮，会**先自动展开回完整面板**，再弹出设置浮层。
 
 ### 省电设计
 
 温度计的电池很吃连接。应用采用「**读一次就断开**」策略：
 
 - 读取完成后立即 `cancelPeripheralConnection`
-- 下一次读取由 5 分钟定时器触发
+- 下一次读取由定时器触发，间隔可配置（默认 5 分钟）
+- 选择「仅手动」时**完全关闭自动轮询**，只在点击刷新时读取
 - 因此整机待机时几乎不占用 BLE 资源，Mac 的蓝牙也不会被持续占用
 
 ---
@@ -184,12 +219,12 @@ Byte 12  : Humidity (0.1% 定点)
 
 - 读取 `frameControl`，若 `bit 0x10` 置位则帧内携带 MAC 地址（**逆序**存放，需 `reversed()` 还原）
 - 读取 `productID`，等于 `0x055B` 即认定为 `LYWSD03MMC`
-- 由于 macOS 的 `CBPeripheral.identifier` 是 UUID 而非真实 MAC，设备下拉菜单中会优先显示**解析出的 MAC 后 5 位**，便于区分多台设备
+- 由于 macOS 的 `CBPeripheral.identifier` 是 UUID 而非真实 MAC，设备菜单中会优先显示**解析出的 MAC 后 5 位**，便于区分多台设备
 
 ### 轮询与超时策略
 
 ```
-启动 → 蓝牙就绪 → 连接已选设备 → 读取 → 断开 → 排定 5 分钟后下次刷新
+启动 → 蓝牙就绪 → 连接已选设备 → 读取 → 断开 → 按配置间隔排下一轮
                 ↘ 连接失败/超时 → 回退到扫描重试一次 → 仍失败则提示错误并排下轮
 ```
 
@@ -197,6 +232,7 @@ Byte 12  : Humidity (0.1% 定点)
 - GATT 连接 / 读取超时：20 秒
 - 每轮刷新中，连接失败或超时会**自动触发一次全量扫描重试**，仍失败才向用户报错
 - 蓝牙关闭 / 权限缺失 / 设备不支持 BLE 等状态都会被翻译成明确的中文提示，而不是静默失败
+- 刷新间隔与模式持久化在 `UserDefaults`（`refreshMode` / `refreshIntervalMinutes`），重启后保留
 
 ---
 
@@ -212,15 +248,16 @@ MiTempMonitor/
 │   └── Contents/
 │       ├── Info.plist
 │       ├── MacOS/MiTempMonitor
-│       └── Resources/AppIcon.icns
+│       ├── Resources/AppIcon.icns
+│       └── _CodeSignature/CodeResources
 ├── Resources/
 │   ├── Info.plist             # App 元信息（名称、图标、蓝牙用途说明、最低系统版本）
 │   └── generate_icon.swift    # 运行时绘制并导出 AppIcon.icns
 └── Sources/
-    ├── main.swift             # AppKit 入口：窗口、菜单栏、置顶逻辑
-    ├── ContentView.swift      # SwiftUI 界面
-    ├── BLEManager.swift       # CoreBluetooth 扫描 / 连接 / 读帧核心逻辑
-    └── Models.swift           # 数据模型、舒适度判定、MiBeacon 解析
+    ├── main.swift             # AppKit 入口：窗口、菜单栏、置顶、迷你模式、设置浮层
+    ├── ContentView.swift      # SwiftUI 界面（毛玻璃 + 光晕 + 完整/迷你两套布局）
+    ├── BLEManager.swift       # CoreBluetooth 扫描 / 连接 / 读帧 / 刷新调度
+    └── Models.swift           # 数据模型、舒适度判定、环境色、刷新配置、MiBeacon 解析
 ```
 
 ---
@@ -229,30 +266,43 @@ MiTempMonitor/
 
 ### `Sources/main.swift`
 
-用纯 AppKit 启动（`NSApplication` + `NSHostingController` 承载 SwiftUI 视图）：
+用纯 AppKit 启动（`NSApplication` + `NSHostingView` 承载 SwiftUI 视图）：
 
-- 创建 340 × 355 的无标题栏透明小窗，`isMovableByWindowBackground = true`（可拖动背景移动）
-- `WindowState` 通过 `UserDefaults` 持久化「窗口置顶」开关，切换时动态修改 `NSWindow.level`（`.floating` ↔ `.normal`）
-- 手动搭建菜单栏，提供「立即刷新 / 扫描附近设备」快捷键
-- `applicationWillTerminate` 时调用 `bleManager.shutdown()`，断开连接并清理定时器
+- 创建窗口，样式含 `.fullSizeContentView`，标题栏透明且 `titleVisibility = .hidden`，窗口本体 `isOpaque = false` + 透明背景 —— 这样毛玻璃能铺满整个窗口
+- **两套尺寸**：`fullSize = 320×372`、`compactSize = 276×96`；切换迷你模式时用 `frameRect(forContentRect:)` 换算 frame 并保持**窗口底边不动**（顶部缩放动画）
+- `WindowState` 通过 `UserDefaults` 持久化「窗口置顶」和「紧凑模式」，切换时动态修改 `NSWindow.level`（`.floating` ↔ `.normal`）
+- 手动搭建菜单栏，提供「设置… / 立即刷新 / 扫描附近设备 / 切换迷你模式 / 切换窗口置顶」及对应快捷键
+
+### `Sources/ContentView.swift`
+
+纯 SwiftUI 界面，零第三方依赖。几个可复用的组件：
+
+| 组件 | 作用 |
+| --- | --- |
+| `VisualEffectBackground` | `NSViewRepresentable` 包装 `NSVisualEffectView`，提供毛玻璃底 |
+| `AmbientGlowLayer` | 双层 `RadialGradient` 环境光晕，颜色随温度变化，0.7s 缓动过渡 |
+| `GlassIconButton` | 玻璃圆形图标按钮，支持 active / disabled / tooltip 三态 |
+| `HumidityComfortBar` | 湿度条：40%–70% 为绿色舒适区，蓝色圆点指示当前湿度 |
+| `BatteryLevelBar` | 电量条，按电量着色 |
+| `SettingsPopoverView` | 设置浮层：刷新间隔预设 / 自定义输入 / 外观开关 / 当前设备信息 |
+
+温度用 `.rounded` 字体 + `monospacedDigit()` 保证读数不跳动。
 
 ### `Sources/BLEManager.swift`
 
 核心状态机，`NSObject + ObservableObject + CBCentralManagerDelegate + CBPeripheralDelegate`：
 
-- `@Published` 暴露：`bluetoothState` / `devices` / `selectedDeviceID` / `reading` / `phase` / `nextPollDate`
+- `@Published` 暴露：`bluetoothState` / `devices` / `selectedDeviceID` / `reading` / `phase` / `nextPollDate` / `refreshConfig`
 - 扫描时通过**广播名包含 `LYWSD03MMC`** 或 **`FE95` 帧 Product ID 匹配**两种方式识别目标设备
 - 设备列表按 RSSI 降序排序，最强的排在最前；首个发现的设备自动选中
+- `updateRefreshConfig(mode:minutes:)` 负责持久化新配置，并在「仅手动」时立刻停掉轮询定时器
 - `UserDefaults` 保存 `selectedDeviceID` 与已知 MAC 表，重启后仍能定位到同一台设备
-
-### `Sources/ContentView.swift`
-
-纯 SwiftUI 界面，无第三方依赖。温度用 `.rounded` 字体 + `monospacedDigit()` 保证读数不跳动。
 
 ### `Sources/Models.swift`
 
-- `TempReading`：温度、湿度、电压、电池百分比、时间戳、RSSI
+- `TempReading`：温度、湿度、电压、电池百分比、时间戳、RSSI；附带 `ambientColors(for:)` 按温度返回环境光晕配色
 - `ComfortStatus.evaluate(temperatureC:humidity:)`：判定阈值（温度 < 19℃ 偏冷、> 27℃ 偏热；湿度 < 40% 偏干、> 70% 偏湿），并组合出图标与文案
+- `RefreshConfig`：刷新模式（auto / manual）、间隔分钟数（1–720 夹取）、预设数组 `[1, 3, 5, 10, 30]`
 - `HygrometerDevice`：设备标识与显示名（优先用 MAC 后 5 位）
 - `MiBeaconParser`：MiBeacon 广播帧解析
 
@@ -268,8 +318,10 @@ MiTempMonitor/
 | 「连接超时，请确认温湿度计在附近且未连手机」 | 距离太远（建议 1 米内）、设备休眠未广播，或已被手机占用 |
 | 读到温度明显偏高/偏低 | 设备放在窗口、阳光直射或热源旁 |
 | 湿度显示 0% 或异常值 | 设备电量过低，MiBeacon 返回的默认填充值 |
-| 想在多台设备间切换 | 点顶部温度条左侧的下拉菜单，选择对应设备 |
-| 想让窗口一直显示在最上层 | 点顶部图钉按钮（会记住状态） |
+| 想在多台设备间切换 | 点设备胶囊下拉菜单，选择对应设备 |
+| 想让窗口一直显示在最上层 | 点图钉按钮（会记住状态） |
+| 迷你模式下找不到设置 | 点齿轮会自动先展开完整面板，再弹出设置 |
+| 自定义分钟数没生效 | 输入必须是 1–720 的整数，回车或点「应用」；填错会红字提示 |
 
 ---
 

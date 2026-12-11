@@ -3,6 +3,7 @@ import SwiftUI
 
 final class WindowState: ObservableObject {
     private static let pinnedKey = "windowIsPinned"
+    private static let compactKey = "windowIsCompact"
 
     @Published var isPinned: Bool {
         didSet {
@@ -11,10 +12,26 @@ final class WindowState: ObservableObject {
         }
     }
 
+    @Published var isCompact: Bool {
+        didSet {
+            UserDefaults.standard.set(isCompact, forKey: Self.compactKey)
+            if isCompact {
+                showSettings = false
+            }
+            onCompactChange?(isCompact)
+        }
+    }
+
+    @Published var showSettings: Bool = false
+    @Published var customMinutesText: String = "5"
+    @Published var validationError: String? = nil
+
     var onPinChange: ((Bool) -> Void)?
+    var onCompactChange: ((Bool) -> Void)?
 
     init() {
         self.isPinned = UserDefaults.standard.bool(forKey: Self.pinnedKey)
+        self.isCompact = UserDefaults.standard.bool(forKey: Self.compactKey)
     }
 }
 
@@ -23,28 +40,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let windowState = WindowState()
     var window: NSWindow?
 
+    private let fullSize = NSSize(width: 320, height: 372)
+    private let compactSize = NSSize(width: 276, height: 96)
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMenuBar()
 
-        let rootView = ContentView(ble: bleManager, windowState: windowState)
-        let hostingController = NSHostingController(rootView: rootView)
-
+        let initialSize = windowState.isCompact ? compactSize : fullSize
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 340, height: 355),
-            styleMask: [.titled, .closable, .miniaturizable],
+            contentRect: NSRect(origin: .zero, size: initialSize),
+            styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         win.title = "米家温湿度计 2"
         win.titlebarAppearsTransparent = true
+        win.titleVisibility = .hidden
+        win.isOpaque = false
+        win.backgroundColor = .clear
         win.isMovableByWindowBackground = true
-        win.contentViewController = hostingController
-        win.setContentSize(NSSize(width: 340, height: 355))
+
+        let hostingView = NSHostingView(rootView: ContentView(ble: bleManager, windowState: windowState))
+        win.contentView = hostingView
+        win.setContentSize(initialSize)
         win.center()
         win.level = windowState.isPinned ? .floating : .normal
 
         windowState.onPinChange = { [weak win] pinned in
             win?.level = pinned ? .floating : .normal
+        }
+
+        windowState.onCompactChange = { [weak self, weak win] compact in
+            guard let self = self, let win = win else { return }
+            let targetContentSize = compact ? self.compactSize : self.fullSize
+            let targetFrameSize = win.frameRect(forContentRect: NSRect(origin: .zero, size: targetContentSize)).size
+            let oldFrame = win.frame
+            let newOrigin = NSPoint(x: oldFrame.minX, y: oldFrame.maxY - targetFrameSize.height)
+            let newFrame = NSRect(origin: newOrigin, size: targetFrameSize)
+            win.setFrame(newFrame, display: true, animate: true)
         }
 
         win.makeKeyAndOrderFront(nil)
@@ -69,6 +102,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bleManager.scanForDevices()
     }
 
+    @objc private func openSettings(_ sender: Any?) {
+        if windowState.isCompact {
+            windowState.isCompact = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                self?.windowState.showSettings = true
+            }
+        } else {
+            windowState.showSettings.toggle()
+        }
+    }
+
+    @objc private func toggleCompact(_ sender: Any?) {
+        windowState.isCompact.toggle()
+    }
+
+    @objc private func togglePin(_ sender: Any?) {
+        windowState.isPinned.toggle()
+    }
+
     private func setupMenuBar() {
         let mainMenu = NSMenu()
 
@@ -76,6 +128,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "关于米家温湿度计 2", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        let settingsItem = NSMenuItem(title: "设置…", action: #selector(openSettings(_:)), keyEquivalent: ",")
+        settingsItem.target = self
+        appMenu.addItem(settingsItem)
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "退出", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
@@ -98,6 +154,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Window Menu
         let windowMenuItem = NSMenuItem()
         let windowMenu = NSMenu(title: "窗口")
+
+        let compactItem = NSMenuItem(title: "切换迷你模式", action: #selector(toggleCompact(_:)), keyEquivalent: "M")
+        compactItem.target = self
+        windowMenu.addItem(compactItem)
+
+        let pinItem = NSMenuItem(title: "切换窗口置顶", action: #selector(togglePin(_:)), keyEquivalent: "P")
+        pinItem.target = self
+        windowMenu.addItem(pinItem)
+
+        windowMenu.addItem(.separator())
         windowMenu.addItem(withTitle: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         windowMenu.addItem(withTitle: "最小化", action: #selector(NSWindow.miniaturize(_:)), keyEquivalent: "m")
         windowMenuItem.submenu = windowMenu

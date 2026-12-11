@@ -9,6 +9,8 @@ MACOS_DIR="${CONTENTS_DIR}/MacOS"
 RESOURCES_DIR="${CONTENTS_DIR}/Resources"
 MODULE_CACHE="/tmp/mitemp_swift_module_cache"
 
+trap 'rm -rf "${MODULE_CACHE}"' EXIT
+
 mkdir -p "${MODULE_CACHE}"
 rm -rf "${APP_BUNDLE}"
 mkdir -p "${MACOS_DIR}" "${RESOURCES_DIR}"

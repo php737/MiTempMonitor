@@ -12,14 +12,16 @@ final class BLEManager: NSObject, ObservableObject, CBCentralManagerDelegate, CB
     @Published private(set) var reading: TempReading?
     @Published private(set) var phase: ManagerPhase = .idle
     @Published private(set) var nextPollDate: Date?
+    @Published private(set) var refreshConfig: RefreshConfig
 
     private enum Keys {
         static let selectedDeviceID = "selectedDeviceID"
         static let knownMacs = "knownDeviceMacs"
+        static let refreshMode = "refreshMode"
+        static let refreshIntervalMinutes = "refreshIntervalMinutes"
     }
 
     private let defaults = UserDefaults.standard
-    private let pollIntervalSeconds: TimeInterval = 300.0
     private let scanDurationSeconds: TimeInterval = 15.0
     private let gattTimeoutSeconds: TimeInterval = 20.0
 
@@ -45,9 +47,17 @@ final class BLEManager: NSObject, ObservableObject, CBCentralManagerDelegate, CB
     override init() {
         self.selectedDeviceID = defaults.string(forKey: Keys.selectedDeviceID)
         self.knownMacs = (defaults.dictionary(forKey: Keys.knownMacs) as? [String: String]) ?? [:]
+
+        let savedModeRaw = defaults.string(forKey: Keys.refreshMode) ?? RefreshConfig.Mode.auto.rawValue
+        let savedMode = RefreshConfig.Mode(rawValue: savedModeRaw) ?? .auto
+        let savedMinutes = defaults.integer(forKey: Keys.refreshIntervalMinutes)
+        self.refreshConfig = RefreshConfig(
+            mode: savedMode,
+            intervalMinutes: savedMinutes > 0 ? savedMinutes : 5
+        )
+
         super.init()
 
-        // Pre-populate known devices so the selector shows saved device name immediately.
         var initialDevices: [HygrometerDevice] = knownMacs.map { id, mac in
             HygrometerDevice(id: id, name: "LYWSD03MMC", mac: mac, rssi: -127, lastSeen: .distantPast)
         }
@@ -66,6 +76,22 @@ final class BLEManager: NSObject, ObservableObject, CBCentralManagerDelegate, CB
     }
 
     // MARK: - Public Actions
+
+    func updateRefreshConfig(mode: RefreshConfig.Mode, minutes: Int) {
+        let clamped = min(RefreshConfig.maxMinutes, max(RefreshConfig.minMinutes, minutes))
+        let updated = RefreshConfig(mode: mode, intervalMinutes: clamped)
+        defaults.set(updated.mode.rawValue, forKey: Keys.refreshMode)
+        defaults.set(updated.intervalMinutes, forKey: Keys.refreshIntervalMinutes)
+        refreshConfig = updated
+
+        if updated.mode == .manual {
+            pollTimer?.invalidate()
+            pollTimer = nil
+            nextPollDate = nil
+        } else if !phase.isBusy && bluetoothState == .poweredOn {
+            scheduleNextPoll()
+        }
+    }
 
     func refreshNow() {
         hasRetriedWithScanThisCycle = false
@@ -224,9 +250,17 @@ final class BLEManager: NSObject, ObservableObject, CBCentralManagerDelegate, CB
 
     private func scheduleNextPoll() {
         pollTimer?.invalidate()
-        let next = Date().addingTimeInterval(pollIntervalSeconds)
+        pollTimer = nil
+
+        guard refreshConfig.mode == .auto else {
+            nextPollDate = nil
+            return
+        }
+
+        let interval = refreshConfig.intervalSeconds
+        let next = Date().addingTimeInterval(interval)
         nextPollDate = next
-        pollTimer = Timer.scheduledTimer(withTimeInterval: pollIntervalSeconds, repeats: false) { [weak self] _ in
+        pollTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
             self?.refreshNow()
         }
     }
