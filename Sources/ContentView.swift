@@ -1,25 +1,6 @@
 import AppKit
 import SwiftUI
 
-struct VisualEffectBackground: NSViewRepresentable {
-    var material: NSVisualEffectView.Material = .hudWindow
-    var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
-
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = material
-        view.blendingMode = blendingMode
-        view.state = .active
-        return view
-    }
-
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
-        nsView.material = material
-        nsView.blendingMode = blendingMode
-        nsView.state = .active
-    }
-}
-
 struct AmbientGlowLayer: View {
     let temperatureC: Double?
 
@@ -55,11 +36,15 @@ struct GlassIconButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 11.5, weight: .semibold))
-                .foregroundColor(isActive ? .white : (isDisabled ? .secondary.opacity(0.5) : .primary.opacity(0.85)))
+                .foregroundColor(isActive ? .white : (isDisabled ? .secondary.opacity(0.5) : .primary.opacity(0.88)))
                 .frame(width: 24, height: 24)
                 .background(
                     Circle()
                         .fill(isActive ? Color.accentColor : Color.primary.opacity(0.07))
+                )
+                .overlay(
+                    Circle()
+                        .stroke(Color.primary.opacity(isActive ? 0.25 : 0.16), lineWidth: 0.75)
                 )
         }
         .buttonStyle(.plain)
@@ -84,8 +69,8 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            VisualEffectBackground(material: .hudWindow, blendingMode: .behindWindow)
             AmbientGlowLayer(temperatureC: ble.reading?.temperatureC)
+                .ignoresSafeArea(.all)
 
             if windowState.isCompact {
                 compactLayout
@@ -94,9 +79,10 @@ struct ContentView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea(.all)
     }
 
-    // MARK: - Full Weather Card Layout (320 x 372)
+    // MARK: - Full Weather Card Layout (320 x 356)
 
     private var fullLayout: some View {
         VStack(spacing: 0) {
@@ -109,7 +95,7 @@ struct ContentView: View {
                 footerStatusBar
             }
             .padding(.horizontal, 16)
-            .padding(.top, 4)
+            .padding(.top, 2)
             .padding(.bottom, 14)
         }
     }
@@ -153,81 +139,83 @@ struct ContentView: View {
         }
         .padding(.leading, 72)
         .padding(.trailing, 12)
-        .frame(height: 34)
+        .frame(height: 38)
     }
 
     private var deviceSelectorPill: some View {
-        Menu {
-            if ble.devices.isEmpty {
-                Text("尚未发现米家温湿度计 2")
-            } else {
-                ForEach(ble.devices) { device in
-                    Button {
-                        ble.selectDevice(device.id)
-                    } label: {
-                        HStack {
-                            Text(deviceMenuTitle(device))
-                            if device.id == ble.selectedDeviceID {
-                                Image(systemName: "checkmark")
+        HStack(spacing: 6) {
+            Circle()
+                .fill(statusDotColor)
+                .frame(width: 6, height: 6)
+
+            Menu {
+                if ble.devices.isEmpty {
+                    Text("尚未发现米家温湿度计 2")
+                } else {
+                    ForEach(ble.devices) { device in
+                        Button {
+                            ble.selectDevice(device.id)
+                        } label: {
+                            HStack {
+                                Text(deviceMenuTitle(device))
+                                if device.id == ble.selectedDeviceID {
+                                    Image(systemName: "checkmark")
+                                }
                             }
                         }
                     }
                 }
-            }
-            Divider()
-            Button("重新扫描附近设备") {
-                ble.scanForDevices()
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(statusDotColor)
-                    .frame(width: 6, height: 6)
+                Divider()
+                Button("重新扫描附近设备") {
+                    ble.scanForDevices()
+                }
+            } label: {
                 Text(currentDevice?.displayName ?? "点击扫描温湿度计")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(.primary.opacity(0.9))
+                    .foregroundColor(.primary.opacity(0.92))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundColor(.secondary)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(Color.primary.opacity(0.06))
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .stroke(Color.primary.opacity(0.08), lineWidth: 0.75)
-            )
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize(horizontal: true, vertical: true)
+            .disabled(ble.phase.isBusy)
+
+            Image(systemName: "chevron.down")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundColor(.secondary)
         }
-        .menuStyle(.borderlessButton)
-        .fixedSize(horizontal: true, vertical: true)
-        .disabled(ble.phase.isBusy)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .background(
+            Capsule(style: .continuous)
+                .fill(Color.primary.opacity(0.07))
+        )
+        .overlay(
+            Capsule(style: .continuous)
+                .stroke(Color.primary.opacity(0.16), lineWidth: 1)
+        )
     }
 
     private var heroWeatherSection: some View {
         VStack(spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
                 if let reading = ble.reading {
-                    Text(String(format: "%.2f°", reading.temperatureC))
-                        .font(.system(size: 54, weight: .light, design: .rounded))
+                    Text(String(format: "%.2f", reading.temperatureC))
+                        .font(.system(size: 52, weight: .light, design: .rounded))
                         .monospacedDigit()
                         .foregroundColor(.primary)
                 } else {
-                    Text("--.--°")
-                        .font(.system(size: 54, weight: .light, design: .rounded))
+                    Text("--.--")
+                        .font(.system(size: 52, weight: .light, design: .rounded))
                         .monospacedDigit()
                         .foregroundColor(.secondary)
                 }
-                Text("C")
-                    .font(.system(size: 18, weight: .regular, design: .rounded))
+                Text("°C")
+                    .font(.system(size: 20, weight: .regular, design: .rounded))
                     .foregroundColor(.secondary)
-                    .padding(.leading, 1)
             }
-            .padding(.top, 4)
+            .padding(.top, 2)
 
             if let comfort = comfort {
                 HStack(spacing: 6) {
@@ -250,7 +238,7 @@ struct ContentView: View {
                 )
                 .overlay(
                     Capsule(style: .continuous)
-                        .stroke(comfort.tone.color.opacity(0.25), lineWidth: 0.75)
+                        .stroke(comfort.tone.color.opacity(0.28), lineWidth: 0.9)
                 )
             } else {
                 HStack(spacing: 6) {
@@ -265,12 +253,16 @@ struct ContentView: View {
                 .padding(.vertical, 5)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(Color.primary.opacity(0.05))
+                        .fill(Color.primary.opacity(0.06))
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .stroke(Color.primary.opacity(0.14), lineWidth: 0.9)
                 )
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
     }
 
     private var metricCardsRow: some View {
@@ -304,11 +296,11 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.primary.opacity(0.055))
+                    .fill(Color.primary.opacity(0.07))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color.primary.opacity(0.08), lineWidth: 0.75)
+                    .stroke(Color.primary.opacity(0.15), lineWidth: 1)
             )
 
             // Battery Card
@@ -328,7 +320,7 @@ struct ContentView: View {
                         Text("\(reading.batteryPercent)%")
                             .font(.system(size: 24, weight: .semibold, design: .rounded))
                             .monospacedDigit()
-                        Text("\(reading.voltageMv)mV")
+                        Text(String(format: "%d mV", reading.voltageMv))
                             .font(.system(size: 10, weight: .regular))
                             .monospacedDigit()
                             .foregroundColor(.secondary)
@@ -349,11 +341,11 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.primary.opacity(0.055))
+                    .fill(Color.primary.opacity(0.07))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color.primary.opacity(0.08), lineWidth: 0.75)
+                    .stroke(Color.primary.opacity(0.15), lineWidth: 1)
             )
         }
     }
@@ -430,7 +422,7 @@ struct ContentView: View {
         .padding(.top, 2)
     }
 
-    // MARK: - Compact Mini Layout (276 x 96)
+    // MARK: - Compact Mini Layout (276 x 94)
 
     private var compactLayout: some View {
         VStack(spacing: 0) {
@@ -472,7 +464,7 @@ struct ContentView: View {
             }
             .padding(.leading, 68)
             .padding(.trailing, 10)
-            .frame(height: 28)
+            .frame(height: 30)
 
             HStack(spacing: 12) {
                 HStack(alignment: .center, spacing: 6) {
@@ -518,7 +510,7 @@ struct ContentView: View {
                 }
             }
             .padding(.horizontal, 14)
-            .frame(height: 68)
+            .frame(height: 64)
         }
     }
 

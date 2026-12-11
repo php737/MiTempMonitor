@@ -7,3 +7,6 @@ __MACOSX/
 *.xcodeproj/
 *.xcworkspace/
 DerivedData/
+
+# 构建产物（由 build.sh / build-universal.sh 生成，或从 Releases 下载）
+MiTempMonitor.app/

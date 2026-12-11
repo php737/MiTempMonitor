@@ -6,6 +6,10 @@
 
 [![Release](https://img.shields.io/github/v/release/php737/MiTempMonitor?label=Release)](https://github.com/php737/MiTempMonitor/releases/latest)
 
+<p align="center">
+  <img src="docs/screenshot.png" width="320" alt="MiTempMonitor 界面截图" />
+</p>
+
 一个**纯 Swift 原生 macOS 桌面小窗口应用**，无需安装米家 App，直接通过低功耗蓝牙（BLE GATT）直连**米家蓝牙温湿度计 2（型号 `LYWSD03MMC`）**，实时显示温度、湿度、舒适度提示和电池电量。
 
 - **毛玻璃天气小组件风**：基于 macOS 原生 `NSVisualEffectView` 毛玻璃背景，叠加随温度冷暖柔和变化的环境光晕，深浅色模式自适应
@@ -20,6 +24,7 @@
 
 - [下载](#下载)
 - [快捷键](#快捷键)
+- [演示图](#演示图)
 - [效果预览](#效果预览)
 - [系统要求](#系统要求)
 - [快速开始](#快速开始)
@@ -53,23 +58,33 @@
 
 ---
 
+## 演示图
+
+<p align="center">
+  <img src="docs/screenshot.png" width="420" alt="MiTempMonitor 完整面板" />
+</p>
+
+> 深色模式下的完整面板：设备选择胶囊、52pt 大字温度、舒适度状态胶囊、湿度舒适区间条与电池电量条，右下角为刷新按钮，底部显示「每 5 分钟 · 下次刷新」倒计时。
+
+---
+
 ## 效果预览
 
-### 完整面板（320 × 372）
+### 完整面板（320 × 356）
 
 | 区域 | 内容 |
 | --- | --- |
 | 标题栏 | 扫描 / 迷你模式 / 置顶 / 设置 四个玻璃圆形图标按钮（右侧对齐，左侧留白给标题） |
-| 设备选择 | 胶囊形下拉菜单，显示当前设备名 + RSSI；菜单内可切换设备、重新扫描 |
-| 主视觉 | 54pt 超大温度（保留两位小数）、舒适度胶囊标签（图标 + 状态 + 说明，带同色描边） |
+| 设备选择 | 胶囊形下拉菜单：左侧状态指示点 + 当前设备名 + RSSI，右侧独立下拉箭头；菜单内可切换设备、重新扫描 |
+| 主视觉 | 52pt 超大温度（保留两位小数）+ 独立 `°C` 单位、舒适度胶囊标签（图标 + 状态 + 说明，带同色描边） |
 | 指标卡片 | 左「相对湿度」+ 湿度舒适区间条（40%–70% 为绿色舒适区，蓝色圆点指示当前位置）；右「电池电量」+ 电量条 + 电压 mV |
 | 底部状态 | 状态点（灰/绿/橙）+ 当前状态文案 + 下次刷新倒计时 + 刷新按钮 |
 
-### 紧凑迷你模式（276 × 96）
+### 紧凑迷你模式（276 × 94）
 
 一条细长的悬浮条：左侧大号温度 + 舒适度图标，右侧湿度与电池百分比，顶部一行小图标（刷新 / 置顶 / 展开）。
 
-**背景与光晕**：整体使用 `NSVisualEffectView`（`.hudWindow` 材质）毛玻璃；背后叠一层随温度变化的双 `RadialGradient` 环境光晕 ——
+**背景与光晕**：窗口本体就是一个 `NSVisualEffectView`（`.hudWindow` 材质 / `.behindWindow` 混合模式），SwiftUI 视图以约束方式嵌入其内，因此毛玻璃能真正透出**桌面背景**而不是一层近似色；其上再叠一层随温度变化的双 `RadialGradient` 环境光晕 ——
 
 | 温度区间 | 光晕配色 |
 | --- | --- |
@@ -109,7 +124,7 @@ open MiTempMonitor.app
 - 支持低功耗蓝牙的 Mac（Apple Silicon 与 Intel 均可，源码用 `swiftc` 直接编译，**零第三方依赖**）
 - 硬件：米家蓝牙温湿度计 2（`LYWSD03MMC`）或兼容的 MiBeacon 广播设备
 
-> 本项目不使用 Xcode 工程文件，直接用 `swiftc` 命令行编译打包，便于在任意一台 Mac 上快速重现。预编译的 `MiTempMonitor.app` 为 **arm64** 架构（Apple Silicon 原生）。
+> 本项目不使用 Xcode 工程文件，直接用 `swiftc` 命令行编译打包，便于在任意一台 Mac 上快速重现。预编译版本在 [Releases](https://github.com/php737/MiTempMonitor/releases) 提供，是 **Universal**（arm64 + x86_64）架构。
 
 ---
 
@@ -117,24 +132,17 @@ open MiTempMonitor.app
 
 ### 方式一：直接运行预编译版本
 
-仓库中也包含编译好的 `MiTempMonitor.app`（Apple Silicon / arm64）。克隆后：
+从 [Releases](https://github.com/php737/MiTempMonitor/releases) 下载 `MiTempMonitor-macos-universal.zip`（Universal，Apple Silicon 与 Intel 通用）：
 
 ```bash
-# 克隆仓库
-git clone https://github.com/php737/MiTempMonitor.git
-cd MiTempMonitor
+unzip MiTempMonitor-macos-universal.zip
 
-# 运行
-open MiTempMonitor.app
-```
-
-如果 macOS 提示「无法打开，因为无法验证开发者」：
-
-```bash
 # 移除隔离属性（ad-hoc 签名）
 xattr -dr com.apple.quarantine MiTempMonitor.app
 open MiTempMonitor.app
 ```
+
+如果 macOS 提示「无法打开，因为无法验证开发者」，就是少了上面那行 `xattr`。
 
 ### 方式二：从源码编译
 
@@ -276,25 +284,23 @@ MiTempMonitor/
 ├── .gitignore                 # 忽略构建产物
 ├── build.sh                   # 一键编译 + 打包脚本（当前架构）
 ├── build-universal.sh         # 一键编译 Universal 版本（arm64 + x86_64）
-├── MiTempMonitor.app/         # 预编译产物（arm64, ad-hoc 签名）
-│   └── Contents/
-│       ├── Info.plist
-│       ├── MacOS/MiTempMonitor
-│       ├── release-notes/             # 各版本 Release 说明
-│   └── v1.1.0.md
-├── Resources/AppIcon.icns
-│       └── _CodeSignature/CodeResources
+├── docs/
+│   └── screenshot.png         # 界面演示图
 ├── release-notes/             # 各版本 Release 说明
-│   └── v1.1.0.md
+│   ├── v1.1.0.md
+│   └── v1.2.0.md
 ├── Resources/
+│   ├── AppIcon.icns           # 应用图标（build.sh 会重新生成）
 │   ├── Info.plist             # App 元信息（名称、图标、蓝牙用途说明、最低系统版本）
 │   └── generate_icon.swift    # 运行时绘制并导出 AppIcon.icns
 └── Sources/
-    ├── main.swift             # AppKit 入口：窗口、菜单栏、置顶、迷你模式、设置浮层
-    ├── ContentView.swift      # SwiftUI 界面（毛玻璃 + 光晕 + 完整/迷你两套布局）
+    ├── main.swift             # AppKit 入口：窗口、毛玻璃容器、菜单栏、置顶、迷你模式
+    ├── ContentView.swift      # SwiftUI 界面（光晕 + 完整/迷你两套布局）
     ├── BLEManager.swift       # CoreBluetooth 扫描 / 连接 / 读帧 / 刷新调度
     └── Models.swift           # 数据模型、舒适度判定、环境色、刷新配置、MiBeacon 解析
 ```
+
+> `MiTempMonitor.app/` 是构建产物，不入库（已加入 `.gitignore`）。预编译版本在 [Releases](https://github.com/php737/MiTempMonitor/releases) 下载。
 
 ---
 
@@ -304,8 +310,10 @@ MiTempMonitor/
 
 用纯 AppKit 启动（`NSApplication` + `NSHostingView` 承载 SwiftUI 视图）：
 
-- 创建窗口，样式含 `.fullSizeContentView`，标题栏透明且 `titleVisibility = .hidden`，窗口本体 `isOpaque = false` + 透明背景 —— 这样毛玻璃能铺满整个窗口
-- **两套尺寸**：`fullSize = 320×372`、`compactSize = 276×96`；切换迷你模式时用 `frameRect(forContentRect:)` 换算 frame 并保持**窗口底边不动**（顶部缩放动画）
+- 创建窗口，样式含 `.fullSizeContentView`，标题栏透明且 `titleVisibility = .hidden`，并开启 `hasShadow`
+- **窗口本体就是一个 `NSVisualEffectView`**（`.hudWindow` 材质、`.behindWindow` 混合模式、`.active` 状态）作为 `contentView`；SwiftUI 的 `NSHostingView` 以 Auto Layout 约束（上下左右贴合）嵌在它内部，并设置 `sizingOptions = []` 避免自动改尺寸
+  - 这样毛玻璃是**系统级真毛玻璃**——能透出桌面壁纸，而不是画一层近似色
+- **两套尺寸**：`fullSize = 320×356`、`compactSize = 276×94`；切换迷你模式时用 `frameRect(forContentRect:)` 换算 frame 并保持**窗口底边不动**（顶部缩放动画）
 - `WindowState` 通过 `UserDefaults` 持久化「窗口置顶」和「紧凑模式」，切换时动态修改 `NSWindow.level`（`.floating` ↔ `.normal`）
 - 手动搭建菜单栏，提供「设置… / 立即刷新 / 扫描附近设备 / 切换迷你模式 / 切换窗口置顶」及对应快捷键
 
@@ -315,14 +323,15 @@ MiTempMonitor/
 
 | 组件 | 作用 |
 | --- | --- |
-| `VisualEffectBackground` | `NSViewRepresentable` 包装 `NSVisualEffectView`，提供毛玻璃底 |
-| `AmbientGlowLayer` | 双层 `RadialGradient` 环境光晕，颜色随温度变化，0.7s 缓动过渡 |
-| `GlassIconButton` | 玻璃圆形图标按钮，支持 active / disabled / tooltip 三态 |
+| `AmbientGlowLayer` | 双层 `RadialGradient` 环境光晕，颜色随温度变化，0.7s 缓动过渡；用 `ignoresSafeArea(.all)` 铺满整个窗口 |
+| `GlassIconButton` | 玻璃圆形图标按钮，支持 active / disabled / tooltip 三态，带一圈半透明描边 |
 | `HumidityComfortBar` | 湿度条：40%–70% 为绿色舒适区，蓝色圆点指示当前湿度 |
 | `BatteryLevelBar` | 电量条，按电量着色 |
 | `SettingsPopoverView` | 设置浮层：刷新间隔预设 / 自定义输入 / 外观开关 / 当前设备信息 |
 
 温度用 `.rounded` 字体 + `monospacedDigit()` 保证读数不跳动。
+
+设备选择胶囊是 `HStack` 手工拼的：左侧状态点（灰/绿/橙）+ `Menu`（`menuIndicator(.hidden)`，箭头单独画在右侧）+ 半透明填充 + 描边胶囊。
 
 ### `Sources/BLEManager.swift`
 

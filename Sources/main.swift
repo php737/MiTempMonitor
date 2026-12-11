@@ -40,8 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let windowState = WindowState()
     var window: NSWindow?
 
-    private let fullSize = NSSize(width: 320, height: 372)
-    private let compactSize = NSSize(width: 276, height: 96)
+    private let fullSize = NSSize(width: 320, height: 356)
+    private let compactSize = NSSize(width: 276, height: 94)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMenuBar()
@@ -56,12 +56,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         win.title = "米家温湿度计 2"
         win.titlebarAppearsTransparent = true
         win.titleVisibility = .hidden
-        win.isOpaque = false
-        win.backgroundColor = .clear
+        win.hasShadow = true
         win.isMovableByWindowBackground = true
 
+        let visualEffectView = NSVisualEffectView(frame: NSRect(origin: .zero, size: initialSize))
+        visualEffectView.material = .hudWindow
+        visualEffectView.blendingMode = .behindWindow
+        visualEffectView.state = .active
+
         let hostingView = NSHostingView(rootView: ContentView(ble: bleManager, windowState: windowState))
-        win.contentView = hostingView
+        hostingView.sizingOptions = []
+        hostingView.translatesAutoresizingMaskIntoConstraints = false
+        visualEffectView.addSubview(hostingView)
+
+        NSLayoutConstraint.activate([
+            hostingView.topAnchor.constraint(equalTo: visualEffectView.topAnchor),
+            hostingView.bottomAnchor.constraint(equalTo: visualEffectView.bottomAnchor),
+            hostingView.leadingAnchor.constraint(equalTo: visualEffectView.leadingAnchor),
+            hostingView.trailingAnchor.constraint(equalTo: visualEffectView.trailingAnchor)
+        ])
+
+        win.contentView = visualEffectView
         win.setContentSize(initialSize)
         win.center()
         win.level = windowState.isPinned ? .floating : .normal
