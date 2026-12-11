@@ -96,7 +96,8 @@ open MiTempMonitor.app
 | 资产 | 架构 | 说明 |
 | --- | --- | --- |
 | `MiTempMonitor-macos-universal.zip` | arm64 + x86_64 | **推荐**，Apple Silicon 与 Intel 通用 |
-| `MiTempMonitor-macos-arm64.zip` | arm64 | Apple Silicon 原生 |
+
+> 资产由 GitHub Actions 在 macOS runner 上自动编译并 ad-hoc 签名。
 
 首次启动需在 **系统设置 → 隐私与安全性 → 蓝牙** 中允许访问。
 
