@@ -4,6 +4,8 @@
   <img src="Resources/AppIcon.icns" width="96" alt="App Icon" />
 </p>
 
+[![Release](https://img.shields.io/github/v/release/php737/MiTempMonitor?label=Release)](https://github.com/php737/MiTempMonitor/releases/latest)
+
 一个**纯 Swift 原生 macOS 桌面小窗口应用**，无需安装米家 App，直接通过低功耗蓝牙（BLE GATT）直连**米家蓝牙温湿度计 2（型号 `LYWSD03MMC`）**，实时显示温度、湿度、舒适度提示和电池电量。
 
 - **毛玻璃天气小组件风**：基于 macOS 原生 `NSVisualEffectView` 毛玻璃背景，叠加随温度冷暖柔和变化的环境光晕，深浅色模式自适应
@@ -16,6 +18,7 @@
 
 ## 目录
 
+- [下载](#下载)
 - [快捷键](#快捷键)
 - [效果预览](#效果预览)
 - [系统要求](#系统要求)
@@ -76,6 +79,29 @@
 
 ---
 
+## 下载
+
+从 [Releases](https://github.com/php737/MiTempMonitor/releases) 下载最新版本：
+
+```bash
+# 下载并解压
+unzip MiTempMonitor-macos-universal.zip
+
+# 移除 macOS 隔离属性（否则会提示"无法验证开发者"）
+xattr -dr com.apple.quarantine MiTempMonitor.app
+
+open MiTempMonitor.app
+```
+
+| 资产 | 架构 | 说明 |
+| --- | --- | --- |
+| `MiTempMonitor-macos-universal.zip` | arm64 + x86_64 | **推荐**，Apple Silicon 与 Intel 通用 |
+| `MiTempMonitor-macos-arm64.zip` | arm64 | Apple Silicon 原生 |
+
+首次启动需在 **系统设置 → 隐私与安全性 → 蓝牙** 中允许访问。
+
+---
+
 ## 系统要求
 
 - **macOS 13.0 Ventura 或更高**（`Info.plist` 中 `LSMinimumSystemVersion = 13.0`）
@@ -90,7 +116,7 @@
 
 ### 方式一：直接运行预编译版本
 
-仓库中已包含编译好的 `MiTempMonitor.app`（Apple Silicon / arm64）。下载或克隆后：
+仓库中也包含编译好的 `MiTempMonitor.app`（Apple Silicon / arm64）。克隆后：
 
 ```bash
 # 克隆仓库
@@ -114,7 +140,9 @@ open MiTempMonitor.app
 ```bash
 git clone https://github.com/php737/MiTempMonitor.git
 cd MiTempMonitor
-./build.sh
+
+./build.sh            # 当前机器的原生架构
+./build-universal.sh  # Universal：arm64 + x86_64 通用二进制
 ```
 
 `build.sh` 会依次完成四步：
@@ -125,6 +153,8 @@ cd MiTempMonitor
 4. 使用 `codesign --force --deep --sign -` 做 **ad-hoc 签名**，确保在本地可正常启动
 
 编译产物：`MiTempMonitor.app`（位于仓库根目录）。脚本结束时通过 `trap` 自动清理临时 Swift module 缓存。
+
+`build-universal.sh` 额外做两件事：用 `-target` 分别编译 `arm64` 与 `x86_64`，再用 `lipo` 合成一个通用二进制 —— 这样同一份包在 Apple Silicon 和 Intel Mac 上都能直接运行。
 
 手动编译等价命令：
 
@@ -243,13 +273,18 @@ MiTempMonitor/
 ├── README.md                  # 本文档
 ├── LICENSE                    # MIT 许可证
 ├── .gitignore                 # 忽略构建产物
-├── build.sh                   # 一键编译 + 打包脚本
+├── build.sh                   # 一键编译 + 打包脚本（当前架构）
+├── build-universal.sh         # 一键编译 Universal 版本（arm64 + x86_64）
 ├── MiTempMonitor.app/         # 预编译产物（arm64, ad-hoc 签名）
 │   └── Contents/
 │       ├── Info.plist
 │       ├── MacOS/MiTempMonitor
-│       ├── Resources/AppIcon.icns
+│       ├── release-notes/             # 各版本 Release 说明
+│   └── v1.1.0.md
+├── Resources/AppIcon.icns
 │       └── _CodeSignature/CodeResources
+├── release-notes/             # 各版本 Release 说明
+│   └── v1.1.0.md
 ├── Resources/
 │   ├── Info.plist             # App 元信息（名称、图标、蓝牙用途说明、最低系统版本）
 │   └── generate_icon.swift    # 运行时绘制并导出 AppIcon.icns
@@ -331,6 +366,19 @@ MiTempMonitor/
 - 只使用 macOS 标准的 CoreBluetooth API，未申请除「蓝牙」外的任何系统权限
 - 设备 MAC、UUID 等标识仅保存在本机 `UserDefaults` 中，不同步到任何服务器
 - 不含第三方依赖，无遥测、无广告、无自动更新
+
+---
+
+## 持续集成
+
+仓库配置了 GitHub Actions 工作流：推送 `v*` tag 会自动在 macOS runner 上跑 `build-universal.sh` 构建通用二进制、用 `ditto` 打包成 zip、并发布为 GitHub Release（含本次发布的说明文件）。
+
+```bash
+git tag -a v1.2.0 -m "v1.2.0"
+git push origin v1.2.0
+```
+
+也可以在 Actions 页面手动触发。
 
 ---
 
